@@ -1,0 +1,2 @@
+# Time-zone data for zoneinfo (Europe/Lisbon); slim images may not ship /usr/share/zoneinfo
+tzdata==2026.6

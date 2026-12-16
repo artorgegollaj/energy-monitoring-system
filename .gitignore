@@ -9,6 +9,7 @@ data/features/
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
 
 # Spark streaming
 checkpoints/
