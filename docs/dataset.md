@@ -186,6 +186,9 @@ python3.11 -m venv .venv
 
 # 4. Zgjedhja e nëngrupit dhe krijimi i data/meters.csv (seksioni 5)
 .venv/bin/python batch/select_meters.py
+
+# 5. Të dhënat e motit në data/raw/weather_<viti>.json (seksioni 7)
+.venv/bin/python batch/fetch_weather.py
 ```
 
 Hapat që vijnë në ETL-në batch (N3), bazuar në këto gjetje:
@@ -194,3 +197,49 @@ Hapat që vijnë në ETL-në batch (N3), bazuar në këto gjetje:
 2. Kthimi nga format i gjerë në të gjatë (`meter_id, ts, kwh`) dhe konvertimi kW → kWh (pjesëtim me 4).
 3. Heqja e zerove para ditës së parë të matësit.
 4. Kthimi i kohës lokale në UTC, me trajtimin e ditëve të ndërrimit të orës (seksioni 4.4).
+
+---
+
+## 7. Të dhënat e motit
+
+Moti është një nga veçoritë kryesore të modelit të parashikimit (p.sh. ngrohja dhe ftohja varen nga temperatura). Merret për të njëjtin vend dhe periudhë si nëngrupi i konsumit.
+
+### 7.1 Burimi dhe parametrat
+
+| | |
+|---|---|
+| **Burimi** | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) |
+| **Endpoint-i** | `https://archive-api.open-meteo.com/v1/archive` (endpoint-i historik, jo ai i parashikimit) |
+| **Të dhënat bazë** | reanalizat ERA5 / ERA5-Land (Copernicus, ECMWF) |
+| **Licenca** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (me citim të Open-Meteo) |
+| **Vendi** | Lisbona: `latitude=38.72`, `longitude=-9.14` |
+| **Pika e rrjetës që kthen API-ja** | 38.69947, -9.196167, lartësia 64 m (pika më e afërt e rrjetës së modelit) |
+| **Periudha** | 2013-01-01 deri 2014-12-31, një kërkesë për çdo vit |
+| **Hapi** | 1 orë |
+| **Zona kohore** | `timezone=UTC` |
+
+| Ndryshorja | Njësia | Kuptimi |
+|---|---|---|
+| `temperature_2m` | °C | temperatura e ajrit 2 m mbi tokë |
+| `relative_humidity_2m` | % | lagështia relative 2 m mbi tokë |
+| `shortwave_radiation` | W/m² | rrezatimi diellor (mesatarja e orës paraardhëse) |
+
+Skripti `batch/fetch_weather.py`:
+
+- përdor `timeout` prej 30 s për çdo kërkesë;
+- provon deri në 3 herë me pritje eksponenciale (2 s, pastaj 4 s) kur ka gabim rrjeti, timeout, HTTP 429 ose 5xx;
+- ndalon menjëherë me gabim të qartë për HTTP 4xx tjetër, sepse një kërkesë e gabuar nuk rregullohet duke e përsëritur;
+- ruan përgjigjet bruto në `data/raw/weather_2013.json` dhe `data/raw/weather_2014.json` (jashtë Git), që ETL-ja të mos varet nga rrjeti. Nëse skedarët ekzistojnë, nuk i shkarkon përsëri (`FORCE=1` për t'i rishkarkuar).
+
+### 7.2 Kontrolli i plotësisë
+
+| Viti | Orë të pritura | Orë të marra | Orë që mungojnë | Vlera null |
+|---|---|---|---|---|
+| 2013 | 8 760 | 8 760 | 0 | 0 |
+| 2014 | 8 760 | 8 760 | 0 | 0 |
+
+Ka një vlerë për secilën nga 17 520 orët e periudhës, për të tria ndryshoret, pa boshllëqe.
+
+### 7.3 Kujdes me kohën
+
+Moti është në **UTC**, ndërsa konsumi në dataset është në **orën lokale të Portugalisë** (UTC+0 në dimër, UTC+1 në verë). Para se të bashkohen, ETL-ja (N3/N4) e kthen kohën e konsumit në UTC (seksioni 4.4).
