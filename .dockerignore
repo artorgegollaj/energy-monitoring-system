@@ -1,0 +1,10 @@
+# Build context is the repo root: keep it small and keep secrets out of images.
+.git
+.env
+.venv
+data/raw
+data/features
+checkpoints
+ml/models
+**/__pycache__
+**/.pytest_cache

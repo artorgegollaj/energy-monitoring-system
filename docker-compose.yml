@@ -80,6 +80,26 @@ services:
     networks:
       - energy-net
 
+  simulator:
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    container_name: energy-simulator
+    restart: unless-stopped
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      # Inside the Docker network the broker is reached on the internal listener
+      KAFKA_BOOTSTRAP: kafka:29092
+      TOPIC: ${TOPIC:-meter-readings}
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-5}
+      METERS_LIMIT: ${METERS_LIMIT:-0}
+    # Time for producer.flush() to deliver the queued messages after SIGTERM
+    stop_grace_period: 15s
+    networks:
+      - energy-net
+
   redis:
     image: redis:7.2.5
     container_name: energy-redis
