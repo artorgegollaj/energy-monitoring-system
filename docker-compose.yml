@@ -95,6 +95,8 @@ services:
       TOPIC: ${TOPIC:-meter-readings}
       INTERVAL_SECONDS: ${INTERVAL_SECONDS:-5}
       METERS_LIMIT: ${METERS_LIMIT:-0}
+      ERROR_RATE: ${ERROR_RATE:-0}
+      ERROR_TYPES: ${ERROR_TYPES:-}
     # Time for producer.flush() to deliver the queued messages after SIGTERM
     stop_grace_period: 15s
     networks:

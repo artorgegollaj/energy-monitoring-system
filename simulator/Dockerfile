@@ -17,7 +17,7 @@ COPY simulator/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY data/meters.csv data/meters.csv
-COPY simulator/generator.py simulator/producer.py ./
+COPY simulator/generator.py simulator/errors.py simulator/producer.py ./
 
 USER simulator
 

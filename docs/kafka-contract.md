@@ -89,3 +89,38 @@ Formati i mesazhit në `meter-readings-invalid`:
 ```
 
 `raw_payload` është vlera origjinale si tekst (edhe kur nuk është JSON i vlefshëm), që gabimi të mund të shqyrtohet më vonë.
+
+---
+
+## 6. Gabimet që simulon simulatori
+
+Që validimi (A4) dhe alarmet (A6) të demonstrohen në mënyrë të kontrolluar, simulatori mund t'i kthejë disa lexime në mesazhe të gabuara (`simulator/errors.py`).
+
+| Variabla | Kuptimi | Vlera e paracaktuar |
+|---|---|---|
+| `ERROR_RATE` | pjesa e leximeve që kthehen në gabim, nga 0 deri në 1 (p.sh. `0.1` = rreth 10%) | `0` (asnjë gabim) |
+| `ERROR_TYPES` | llojet e lejuara, të ndara me presje; bosh = të gjitha | bosh |
+
+Për çdo lexim, me probabilitet `ERROR_RATE` zgjidhet rastësisht një nga llojet e lejuara:
+
+| Lloji | Çfarë dërgon simulatori | Çfarë pritet nga Spark Streaming |
+|---|---|---|
+| `null_kwh` | `"kwh": null` | refuzohet: `null_kwh` |
+| `negative_kwh` | `kwh` me shenjë negative | refuzohet: `negative_kwh` |
+| `spike` | `kwh` 5–10 herë më i lartë se zakonisht | **i vlefshëm** sipas kontratës (nën 10 000); ruhet dhe krijon alarm anomalie (A6) |
+| `unknown_meter` | `"meter_id": "MT_999"` (dataset-i ka vetëm `MT_001` … `MT_370`) | refuzohet: `unknown_meter` |
+| `future_ts` | `ts` 2–24 orë në të ardhmen | refuzohet: `future_ts` |
+| `malformed_json` | JSON i prerë në mes | refuzohet: `malformed_json` |
+| `missing_field` | mungon një nga `meter_id`, `ts`, `kwh` | refuzohet: `missing_field` |
+| `duplicate` | i njëjti mesazh i vlefshëm dërgohet dy herë | ruhet një herë; kopja e dytë hiqet nga deduplikimi (`meter_id`, `ts`) |
+
+Çelësi i mesazhit mbetet `meter_id` i matësit që e dërgoi, edhe kur gabimi ndryshon përmbajtjen.
+
+Çdo gabim i injektuar shkruhet në log si objekt JSON, që të krahasohet me leximet që refuzon Spark-u:
+
+```
+WARNING simulator: {"event": "error_injected", "type": "negative_kwh", "meter_id": "MT_002", "ts": "2026-11-30T10:15:00Z"}
+```
+
+Kur simulatori ndalet, printon numrin e gabimeve për çdo lloj.
+
